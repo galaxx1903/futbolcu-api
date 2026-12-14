@@ -37,12 +37,19 @@ def validate_player_data(data):
 
     if not isinstance(name, str) or not name.strip():
         return None, "'ad' alanı boş olmayan bir metin olmalıdır."
+    if len(name) > 200:
+        return None, "'ad' alanı en fazla 200 karakter olabilir."
     if not isinstance(team, str) or not team.strip():
         return None, "'takim' alanı boş olmayan bir metin olmalıdır."
-    if jersey_number is not None and (
-        not isinstance(jersey_number, int) or isinstance(jersey_number, bool)
-    ):
-        return None, "'forma_no' alanı tam sayı veya null olmalıdır."
+    if "forma_no" in data:
+        if (
+            not isinstance(jersey_number, int)
+            or isinstance(jersey_number, bool)
+            or not 1 <= jersey_number <= 99
+        ):
+            return None, "'forma_no' alanı 1 ile 99 arasında bir tamsayı olmalıdır."
+    else:
+        jersey_number = None
 
     return {
         "ad": name.strip(),
@@ -64,9 +71,21 @@ def create_app(db_path=None):
     initialize_db(app.config["DATABASE"])
     app.teardown_appcontext(close_db)
 
+    @app.errorhandler(404)
+    def handle_not_found(error):
+        return jsonify({"hata": error.description}), 404
+
+    @app.errorhandler(405)
+    def handle_method_not_allowed(error):
+        return jsonify({"hata": error.description}), 405
+
     @app.errorhandler(HTTPException)
     def handle_http_error(error):
         return jsonify({"hata": error.description}), error.code
+
+    @app.errorhandler(500)
+    def handle_internal_error(_error):
+        return jsonify({"hata": "Sunucu hatası oluştu."}), 500
 
     @app.errorhandler(Exception)
     def handle_unexpected_error(_error):
