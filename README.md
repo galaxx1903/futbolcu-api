@@ -50,4 +50,4 @@ kayıtlar 404 yanıtı verir.
 
 ## GitHub
 
-GitHub deposu bağlantısı: GitHub deposu bağlantısı: https://github.com/galaxx1903/futbolcu-api
+GitHub deposu bağlantısı: https://github.com/galaxx1903/futbolcu-api

@@ -16,10 +16,10 @@ Tablo: futbolcu(id INTEGER PRIMARY KEY AUTOINCREMENT, ad TEXT NOT NULL, takim TE
 Endpoint'ler:
 - GET / -> API adı ve endpoint listesi, 200
 - GET /api/futbolcular -> tüm kayıtlar (dizi), ?q= ile adda büyük/küçük harf duyarsız arama, q boşsa hepsi, 200
-- GET /api/futbolcular/<id> -> 200 / 404
+- GET /api/futbolcular/&lt;id&gt; -> 200 / 404
 - POST /api/futbolcular -> 201 / 400
-- PUT /api/futbolcular/<id> -> 200 / 400 / 404
-- DELETE /api/futbolcular/<id> -> 204 / 404
+- PUT /api/futbolcular/&lt;id&gt; -> 200 / 400 / 404
+- DELETE /api/futbolcular/&lt;id&gt; -> 204 / 404
 
 Kurallar: sqlite3 modülü kullan, bağlantılar düzgün kapansın, test için ayrı veritabanı yolu verilebilsin (create_app(db_path) yapısı), tüm yanıtlar JSON, hatalar {"hata": "açıklama"} formatında. Kod okunabilir, anlamlı isimli ve fonksiyonlara bölünmüş olsun. Türkçe yorum satırları ekle.
 
@@ -91,7 +91,7 @@ Projemde testleri çalıştırmak için terminale pytest yazınca şu hatayı al
 
 ERROR collecting tests/test_app.py
 ImportError while importing test module 'tests/test_app.py'.
-tests\test_app.py:3: in <module>
+tests\test_app.py:3: in &lt;module&gt;
     from app import create_app
 E   ModuleNotFoundError: No module named 'app'
 
@@ -105,8 +105,32 @@ Ama python -m pytest yazınca testler geçiyor. Python 3.12 ve Windows kullanıy
 
 ### 1. POST route'u (app.py)
 
-[Doldurulacak]
+```python
+@app.post("/api/futbolcular")
+def create_player():
+    player_data, error = validate_player_data(request.get_json(silent=True))
+    if error:
+        return jsonify({"hata": error}), 400
+
+    database = get_db()
+    cursor = database.execute(
+        "INSERT INTO futbolcu (ad, takim, forma_no) VALUES (?, ?, ?)",
+        (player_data["ad"], player_data["takim"], player_data["forma_no"]),
+    )
+    database.commit()
+    player = database.execute(
+        "SELECT * FROM futbolcu WHERE id = ?", (cursor.lastrowid,)
+    ).fetchone()
+    return jsonify(player_to_dict(player)), 201
+```
+
+Bu fonksiyon `/api/futbolcular` adresine gelen POST isteğini karşılayıp önce `request.get_json(silent=True)` ile gövdedeki JSON verisini alıyor ve `validate_player_data` fonksiyonundan geçiriyor (`silent=True` olduğu için bozuk JSON gelse bile kod hata fırlatıp çökmüyor). Doğrulamadan bir hata dönerse veritabanına hiç dokunmadan işlemi kesiyor ve istemciye 400 durum koduyla `{"hata": ...}` şeklinde JSON hata mesajı gönderiyor. Veri sorunsuzsa `get_db()` ile SQLite bağlantısını açıp `?` yer tutucularıyla `futbolcu` tablosuna `ad`, `takim` ve `forma_no` bilgilerini ekliyor, ardından `commit()` diyerek kaydı kalıcı hâle getiriyor. Sonrasında `cursor.lastrowid` üzerinden yeni oluşan kaydın `id` değerini alıp `SELECT` sorgusuyla kaydı tüm alanlarıyla (otomatik atanan `id` ve `olusturma` dahil) veritabanından geri okuyor. En sonunda da `player_to_dict` ile bu veriyi sözlüğe çevirip JSON formatında ve 201 durum koduyla istemciye döndürüyor.
 
 ### 2. Bir doğrulama koşulu (app.py)
 
-[Doldurulacak]
+```python
+if len(name) > 200:
+    return None, "'ad' alanı en fazla 200 karakter olabilir."
+```
+
+Bu satırda kullanıcıdan gelen `ad` alanının (kodda `name`) 200 karakteri geçip geçmediğine bakılıyor. Eğer 200'den uzunsa veri olarak `None`, ikinci değer olarak da `"'ad' alanı en fazla 200 karakter olabilir."` mesajı döndürülüyor. Route fonksiyonu da bu hata mesajını görünce veritabanına hiçbir şey kaydetmeden işlemi durduruyor ve istemciye 400 durum koduyla `{"hata": "'ad' alanı en fazla 200 karakter olabilir."}` şeklinde bir JSON yanıtı dönüyor.
